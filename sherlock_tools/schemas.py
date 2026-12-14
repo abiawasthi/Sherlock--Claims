@@ -101,6 +101,18 @@ class CasePackage(_Strict):
     decided_at: Optional[datetime] = None
     decision_comment: Optional[str] = None
     saved_record_id: Optional[str] = None
+    edit_history: list[dict] = Field(
+        default_factory=list, description="Analyst edits made before the decision: who, when, and old/new values."
+    )
+
+
+class AnalystEdits(_Strict):
+    """Fields an analyst may change on a pending case package before deciding."""
+
+    action_type: Optional[ActionType] = None
+    priority: Optional[Priority] = None
+    summary: Optional[str] = Field(None, min_length=10, max_length=500)
+    rationale: Optional[str] = Field(None, min_length=10, max_length=4000)
 
 
 class ProposeCaseActionOutput(_Strict):

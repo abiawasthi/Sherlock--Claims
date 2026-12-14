@@ -9,6 +9,13 @@
       "cwd": "${workspaceFolder}"
     },
     {
+      "name": "cases-server (MCP, stdio)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "servers.cases_server",
+      "cwd": "${workspaceFolder}"
+    },
+    {
       "name": "Analyst: show case",
       "type": "debugpy",
       "request": "launch",

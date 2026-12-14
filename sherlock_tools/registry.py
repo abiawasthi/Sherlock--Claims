@@ -17,8 +17,8 @@ from typing import Any, Callable, Optional
 
 from pydantic import BaseModel, ValidationError
 
-from .case_action import propose_case_action
-from .report import generate_report
+from .cases import propose_case_action
+from .reporting import generate_report
 from .schemas import GenerateReportInput, ProposeCaseActionInput
 from .store import CaseNotFoundError, CaseStore
 

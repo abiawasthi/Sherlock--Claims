@@ -1,10 +1,17 @@
 """Sherlock-Claims agent tools: propose_case_action and generate_report."""
 
-from .case_action import ApprovalError, build_case_package, propose_case_action, record_analyst_decision
+from .cases import (
+    ApprovalError,
+    build_case_package,
+    edit_case_package,
+    propose_case_action,
+    record_analyst_decision,
+)
 from .registry import TOOLS, call_tool, tool_definitions
-from .report import generate_report
+from .reporting import generate_report
 from .schemas import (
     DRAFT_DISCLAIMER,
+    AnalystEdits,
     CasePackage,
     ClaimEvidence,
     GenerateReportInput,
@@ -15,6 +22,8 @@ from .schemas import (
 from .store import CaseNotFoundError, CaseStore, JsonFileStore
 
 __all__ = [
+    "AnalystEdits",
+    "edit_case_package",
     "ApprovalError",
     "CaseNotFoundError",
     "CasePackage",

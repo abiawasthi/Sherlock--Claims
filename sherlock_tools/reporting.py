@@ -7,6 +7,7 @@ sheet carries the draft risk-indicator banner.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections import Counter
@@ -32,7 +33,7 @@ CLAIM_COLUMNS = ["Claim ID", "Case ID", "Provider", "Payer", "Service date", "Bi
 
 
 def default_report_dir() -> Path:
-    return Path(os.environ.get("SHERLOCK_REPORT_DIR", "reports")).resolve()
+    return Path(os.environ.get("SHERLOCK_REPORT_DIR", "output")).resolve()
 
 
 @dataclass
@@ -246,6 +247,10 @@ def write_pdf(data: ReportData, path: Path) -> None:
             Paragraph(f"{case.case_id}: rationale", styles["Heading3"]),
             Paragraph(_escape(case.rationale), styles["BodyText"]),
         ]
+        for edit in case.edit_history:
+            story.append(
+                Paragraph(_escape(f"Edited by {edit['edited_by']}: {', '.join(edit['changes'])}"), cell)
+            )
         if case.decided_by:
             story.append(
                 Paragraph(
@@ -283,8 +288,9 @@ def generate_report(
 
     Include case packages by ``case_id`` (from propose_case_action) and/or
     extra claim findings. The report has a summary, risk-level distribution,
-    case packages, claim details and rule counts. The output directory is set
-    by configuration (``SHERLOCK_REPORT_DIR``), not by the agent.
+    case packages, claim details and rule counts. The file goes to ``output/``
+    (configurable with ``SHERLOCK_REPORT_DIR``, not by the agent), and each
+    report is logged in ``output/report_history.jsonl``.
     """
     data = collect_report_data(params, store)
     out_dir = Path(output_dir).resolve() if output_dir else default_report_dir()
@@ -294,7 +300,7 @@ def generate_report(
 
     (write_excel if params.format == "excel" else write_pdf)(data, path)
 
-    return GenerateReportOutput(
+    output = GenerateReportOutput(
         file_path=str(path),
         format=params.format,
         generated_at=data.generated_at,
@@ -305,3 +311,12 @@ def generate_report(
         message=f"Draft {params.format.upper()} report written to {path} "
         f"({len(data.cases)} case(s), {len(data.claims)} claim(s)).",
     )
+    _append_history(out_dir, output, params)
+    return output
+
+
+def _append_history(out_dir: Path, output: GenerateReportOutput, params: GenerateReportInput) -> None:
+    """Append one line per report to ``<output dir>/report_history.jsonl``."""
+    entry = output.model_dump(mode="json", exclude={"message"}) | {"title": params.title, "case_ids": params.case_ids}
+    with (out_dir / "report_history.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry) + "\n")

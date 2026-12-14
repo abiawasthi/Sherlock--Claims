@@ -37,7 +37,7 @@ class CaseStore(Protocol):
 
 
 def default_data_dir() -> Path:
-    return Path(os.environ.get("SHERLOCK_DATA_DIR", ".sherlock_data")).resolve()
+    return Path(os.environ.get("SHERLOCK_DATA_DIR", "output")).resolve()
 
 
 class JsonFileStore:

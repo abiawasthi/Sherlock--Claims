@@ -130,3 +130,24 @@ def test_call_tool_roundtrip_and_errors(store, tmp_path, monkeypatch):
     assert call_tool("propose_case_action", {"subject_type": "x"}, store=store)["error"] == "Invalid arguments."
     assert "not found" in call_tool("generate_report", {"format": "pdf", "case_ids": ["CASE-000000000000"]}, store=store)["error"]
     assert "not found" in call_tool("generate_report", {"format": "pdf", "case_ids": ["../etc"]}, store=store)["error"]
+
+
+def test_analyst_edit_then_approve(store):
+    from sherlock_tools import AnalystEdits, edit_case_package
+
+    case_id = propose_case_action(proposal(), store=store).case_id
+    pkg = edit_case_package(case_id, "a1", AnalystEdits(action_type="case_note", priority="medium"), store=store)
+    assert pkg.status == "pending_approval" and pkg.priority == "medium"
+    assert set(pkg.edit_history[0]["changes"]) == {"action_type", "priority"}
+    record_analyst_decision(case_id, True, "a1", store=store)
+    assert len(store.read_records("case_note")) == 1 and store.read_records("review_queue") == []
+    with pytest.raises(ApprovalError):
+        edit_case_package(case_id, "a1", AnalystEdits(priority="low"), store=store)
+
+
+def test_report_history(store, tmp_path):
+    case_id = propose_case_action(proposal(), store=store).case_id
+    for fmt in ("excel", "pdf"):
+        generate_report(GenerateReportInput(format=fmt, case_ids=[case_id]), store=store, output_dir=tmp_path)
+    lines = (tmp_path / "report_history.jsonl").read_text().splitlines()
+    assert [json.loads(line)["format"] for line in lines] == ["excel", "pdf"]

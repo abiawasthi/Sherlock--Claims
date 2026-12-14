@@ -4,10 +4,12 @@ The agent-callable tool, :func:`propose_case_action`, only *proposes*. It
 builds the case package, stores it with status ``pending_approval`` and
 returns it. It never writes a case note or a review-queue entry.
 
-The approval gate is :func:`record_analyst_decision`. It is deliberately
-**not** registered as an agent tool: it is meant to be called by the
-analyst-facing UI or CLI, so an LLM cannot approve its own proposal. Only an
-approved decision saves the case note or review-queue entry.
+The approval gate is the analyst's approve, edit or reject on the final
+package: :func:`edit_case_package` and :func:`record_analyst_decision`. They
+are deliberately **not** registered as agent tools: they are meant to be
+called by the front door (``app.py`` / ``chat.py``) or the analyst CLI, so an
+LLM cannot approve its own proposal. Only an approved decision saves the case
+note or review-queue entry.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from .schemas import (
+    AnalystEdits,
     CasePackage,
     ClaimEvidence,
     Priority,
@@ -105,6 +108,39 @@ def propose_case_action(
         ),
         package=package,
     )
+
+
+def edit_case_package(
+    case_id: str,
+    analyst_id: str,
+    edits: AnalystEdits,
+    store: Optional[CaseStore] = None,
+) -> CasePackage:
+    """Human step. NOT an agent tool.
+
+    Lets the analyst change the action, priority, summary or rationale of a
+    pending package. The package stays ``pending_approval`` and each change is
+    kept in ``edit_history``. Approve or reject afterwards with
+    :func:`record_analyst_decision`.
+    """
+    if not analyst_id or not analyst_id.strip():
+        raise ValueError("analyst_id is required.")
+    store = store or JsonFileStore()
+    package = store.get_package(case_id)
+    if package.status != "pending_approval":
+        raise ApprovalError(f"Case {case_id} was already {package.status}.")
+    changes = {
+        field: {"old": getattr(package, field), "new": value}
+        for field, value in edits.model_dump(exclude_none=True).items()
+        if getattr(package, field) != value
+    }
+    if not changes:
+        return package
+    for field, change in changes.items():
+        setattr(package, field, change["new"].strip() if isinstance(change["new"], str) else change["new"])
+    package.edit_history.append({"edited_by": analyst_id.strip(), "edited_at": _now().isoformat(), "changes": changes})
+    store.save_package(package)
+    return package
 
 
 def record_analyst_decision(
